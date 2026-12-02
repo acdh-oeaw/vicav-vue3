@@ -1,5 +1,6 @@
 import { z } from "zod";
 
+import type { CorpusSearch, CorpusText } from "@/lib/api-client";
 import { DataTypesEnum } from "@/types/global";
 
 const SimplePersonSchema = z.object({
@@ -77,3 +78,6 @@ export const SimpleTEIMetadataSchema = z.object({
 	}),
 });
 export type simpleTEIMetadata = z.infer<typeof SimpleTEIMetadataSchema>;
+
+export type CorpusHit = NonNullable<NonNullable<CorpusSearch["hits"]>["div"]>;
+export type CorpusTextBlock = NonNullable<CorpusText["doc"]>["divs"][number];
