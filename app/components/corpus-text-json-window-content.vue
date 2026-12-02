@@ -236,9 +236,9 @@ onMounted(async () => {
 			>
 				<thead class="bg-primary text-xs text-gray-700 uppercase">
 					<tr>
-						<th class="w-[10px] px-6 py-3" scope="col">Audio</th>
-						<th class="w-[10px] px-2 py-3" scope="col"></th>
-						<th class="w-[120px] px-6 py-3" scope="col">SpeakerID</th>
+						<th class="w-2.5 px-6 py-3" scope="col">Audio</th>
+						<th class="w-2.5 px-2 py-3" scope="col"></th>
+						<th class="w-30 px-6 py-3" scope="col">SpeakerID</th>
 						<th class="px-6 py-3" scope="col">Utterance</th>
 					</tr>
 				</thead>
