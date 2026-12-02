@@ -1,6 +1,7 @@
-import type { Div, U } from "@/lib/api-client";
+import type { U } from "@/lib/api-client";
+import type { CorpusTextBlock } from "@/types/teiCorpus.ts";
 
-type CorpusAnnotationBlock = Pick<Div, "Translation_spanGrp" | "u" | "us">;
+type CorpusAnnotationBlock = Pick<CorpusTextBlock, "Translation_spanGrp" | "u" | "us">;
 type CorpusUtteranceToken = U["$$"][number];
 
 export interface CorpusAnnotationTarget {
@@ -50,7 +51,7 @@ export function getDictionaryEntryId(lemmaRef: string): string {
 }
 
 export function useCorpusAnnotationAvailability() {
-	function getUtterances(div: Pick<Div, "u" | "us">): Array<U> {
+	function getUtterances(div: Pick<CorpusTextBlock, "u" | "us">): Array<U> {
 		return [div.u, ...(div.us ?? [])].filter((u) => u !== undefined);
 	}
 
