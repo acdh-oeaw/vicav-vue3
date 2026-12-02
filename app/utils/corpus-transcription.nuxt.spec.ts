@@ -1,7 +1,8 @@
 // @vitest-environment nuxt
 import { describe, expect, it } from "vitest";
 
-import type { Div, U } from "@/lib/api-client";
+import type { U } from "@/lib/api-client";
+import type { CorpusTextBlock } from "@/types/teiCorpus.ts";
 
 import { getCorpusRowText, renderCorpusTokenText } from "./corpus-transcription.ts";
 
@@ -27,9 +28,9 @@ describe("corpus transcription", () => {
 				$$: [{ w: { $: "wakt" } }, { w: { $: "in" } }],
 			},
 			us: [{ $$: [{ gap: { "@rendition": "rend:ellipsisInSquareBrackets" } }] }],
-		} as unknown as Pick<Div, "u" | "us">;
+		} as unknown as Pick<CorpusTextBlock, "u" | "us">;
 
-		const getUtterances = (block: Pick<Div, "u" | "us">): Array<U> => {
+		const getUtterances = (block: Pick<CorpusTextBlock, "u" | "us">): Array<U> => {
 			return [block.u, ...(block.us ?? [])].filter((utterance) => utterance !== undefined);
 		};
 
