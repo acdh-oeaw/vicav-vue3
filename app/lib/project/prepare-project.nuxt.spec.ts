@@ -65,6 +65,72 @@ describe("project preparation diagnostics", () => {
 		expect(result.simpleItems[0]?.person[0]?.age).toBe("40s");
 	});
 
+	it("groups SHAWI transcript credits and resolves their contributor references", async () => {
+		const result = await prepareProject(
+			{
+				projectConfig: {
+					staticData: {
+						table: [
+							{
+								"@id": "vicav_corpus",
+								teiHeader: {
+									fileDesc: {
+										titleStmt: {
+											respStmts: [
+												{
+													resp: { $: "Principal Investigator" },
+													persName: {
+														"@ref": "#SP",
+														forename: { $: "First" },
+														surname: { $: "Last" },
+													},
+												},
+											],
+										},
+										publicationStmt: { publishers: [] },
+										sourceDesc: {},
+									},
+								},
+								TEIs: [
+									{
+										teiHeader: {
+											fileDesc: {
+												titleStmt: {
+													respStmts: [
+														{ resp: { $: "recording" }, persName: { "@ref": "corpus:SP" } },
+														{
+															resp: { $: "transcription check" },
+															persName: { "@ref": "corpus:SP" },
+														},
+														{
+															resp: { $: "transcription check" },
+															persName: { "@ref": "corpus:other", $: "Inline Name" },
+														},
+														{ resp: { $: "translation check" }, persName: { "@ref": "corpus:SP" } },
+													],
+												},
+												publicationStmt: { publishers: [], idno: { $: "text" } },
+												sourceDesc: {},
+											},
+										},
+									},
+								],
+							},
+						],
+					} as unknown as NonNullable<NonNullable<ProjectResponse["projectConfig"]>["staticData"]>,
+				},
+			},
+			"shawi-transcript-credits",
+		);
+		const contributor = { given: "First", family: "Last" };
+		expect(result.simpleItems[0]?.responsibilities).toEqual([
+			{ role: "recording", people: [contributor] },
+			{ role: "transcription check", people: [contributor, { given: "Inline Name", family: "" }] },
+			{ role: "translation check", people: [contributor] },
+		]);
+		expect(result.simpleItems[0]?.transcription).toEqual([]);
+	});
+
 	it("initializes empty diagnostics for valid empty static data", async () => {
 		const entry = await prepareProject({ projectConfig: {} }, "empty");
 		expect(entry.response.projectConfig?._validationErrors).toEqual([]);
