@@ -1,5 +1,6 @@
 import { useCorpusAnnotationAvailability } from "@/composables/use-corpus-annotation-availability.ts";
-import type { Div, MixedUtteranceContent } from "@/lib/api-client";
+import type { MixedUtteranceContent } from "@/lib/api-client";
+import type { CorpusHit } from "@/types/teiCorpus.ts";
 
 function findTokenHitId(
 	token: MixedUtteranceContent[number],
@@ -14,7 +15,7 @@ function findTokenHitId(
 	return undefined;
 }
 
-export function getCorpusHitContext(hit: Pick<Div, "u" | "us" | "hits">) {
+export function getCorpusHitContext(hit: Pick<CorpusHit, "u" | "us" | "hits">) {
 	const { getUtterances } = useCorpusAnnotationAvailability();
 	const hitIds = new Set(hit.hits ?? []);
 	const tokens = getUtterances(hit).flatMap((utterance) =>

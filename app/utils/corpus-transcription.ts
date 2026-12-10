@@ -1,4 +1,5 @@
-import type { Div, U } from "@/lib/api-client";
+import type { U } from "@/lib/api-client";
+import type { CorpusTextBlock } from "@/types/teiCorpus.ts";
 
 export function renderCorpusTokenText(token: U["$$"][number]): string {
 	if (token.w) {
@@ -26,8 +27,8 @@ export function renderCorpusTokenText(token: U["$$"][number]): string {
 }
 
 export function getCorpusRowText(
-	div: Pick<Div, "u" | "us">,
-	getUtterances: (div: Pick<Div, "u" | "us">) => Array<U>,
+	div: Pick<CorpusTextBlock, "u" | "us">,
+	getUtterances: (div: Pick<CorpusTextBlock, "u" | "us">) => Array<U>,
 ): string {
 	return getUtterances(div)
 		.map((utterance) =>

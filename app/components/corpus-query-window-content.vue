@@ -7,12 +7,12 @@ import type Zod from "zod";
 import type {
 	CorpusSearch,
 	CorpusSearchHTML,
-	Div,
 	HttpResponse,
 	RFC7807Problem,
 } from "@/lib/api-client";
 import { useTeiHeadersStore } from "@/stores/use-tei-headers-store.ts";
 import type { CorpusQuerySchema } from "@/types/global.ts";
+import type { CorpusHit } from "@/types/teiCorpus.ts";
 import { getCorpusHitContext } from "@/utils/corpus-hit-context.ts";
 
 function isCorpusSearchOrHtml(item: unknown): item is CorpusSearch | CorpusSearchHTML {
@@ -34,7 +34,7 @@ const emit = defineEmits<{
 	updateQueryParam: [queryString: string];
 }>();
 const queryString = ref(props.params.queryString);
-const hits = ref<Array<Div & { label?: string; teiSource?: string }>>([]);
+const hits = ref<Array<CorpusHit & { label?: string; teiSource?: string }>>([]);
 const includeContentWarnings = ref(false);
 const contentWarningsId = useId();
 const visibleHits = computed(() => {
@@ -75,7 +75,7 @@ const showInlineTranslations = computed(() => {
 	return hasInlineTranslations.value && inlineTranslations.value === true;
 });
 
-function enrichHitsWithLabels(items: Array<Div & { label?: string; teiSource?: string }>) {
+function enrichHitsWithLabels(items: Array<CorpusHit & { label?: string; teiSource?: string }>) {
 	items.forEach((hit) => {
 		const teiHeader = simpleItems.find((header) => header.id === hit["@docRef"]);
 		hit.label = teiHeader?.label;
@@ -153,7 +153,7 @@ async function loadMoreHits() {
 		const newScrollCursor = scrollCursor.value;
 
 		if (isCorpusSearch(result.data) && result.data.hits && !Array.isArray(result.data.hits)) {
-			const newHits: Array<Div & { label?: string; teiSource?: string }> = [];
+			const newHits: Array<CorpusHit & { label?: string; teiSource?: string }> = [];
 			if (Array.isArray(result.data.hits?.divs)) newHits.push(...result.data.hits.divs);
 			else if (result.data.hits?.div) newHits.push(result.data.hits.div);
 			enrichHitsWithLabels(newHits);
@@ -208,7 +208,7 @@ const wordOptions = computed(() => {
 
 const autocompleteFetching = computed(() => dataWordsQuery.isFetching.value);
 
-function getHitKey(hit: Div, index: number) {
+function getHitKey(hit: CorpusHit, index: number) {
 	return [hit["@docRef"], hit["@id"], hit.hits?.join(","), index].filter(Boolean).join("-");
 }
 

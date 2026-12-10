@@ -332,6 +332,34 @@ development. Note that the image ships pnpm 10 while the repo requires pnpm 11 â
 `corepack enable && corepack prepare pnpm@11.1.2 --activate` inside the container if the install
 fails.
 
+## Instances
+
+The deployment workflow configures the following targets:
+
+| Instance            | Branch    | Target URL                             |
+| ------------------- | --------- | -------------------------------------- |
+| VICAV production    | `main`    | https://vicav.acdh-dev.oeaw.ac.at/     |
+| Shawi production    | `main`    | https://shawi.acdh.oeaw.ac.at          |
+| Tunocent production | `main`    | https://tunocent.acdh.oeaw.ac.at/      |
+| WIBARAB production  | `main`    | https://wibarab.acdh-dev.oeaw.ac.at    |
+| VICAV develop       | `develop` | https://vicav-vue.acdh-dev.oeaw.ac.at/ |
+| Shawi develop       | `develop` | https://shawi.acdh-dev.oeaw.ac.at/     |
+| Tunocent develop    | `develop` | https://tunocent.acdh-dev.oeaw.ac.at   |
+| WIBARAB develop     | `develop` | https://wibarab.acdh-dev.oeaw.ac.at/   |
+
+Other branches use review environments. Unless an environment overrides `PUBLIC_URL`, the workflow
+generates these target URLs using a normalized branch name:
+
+| Instance        | Generated target URL                                      |
+| --------------- | --------------------------------------------------------- |
+| VICAV review    | `https://<branch>.acdh-cluster-2.arz.oeaw.ac.at`          |
+| Shawi review    | `https://shawi-<branch>.acdh-cluster-2.arz.oeaw.ac.at`    |
+| Tunocent review | `https://tunocent-<branch>.acdh-cluster-2.arz.oeaw.ac.at` |
+| WIBARAB review  | `https://wibarab-<branch>.acdh-cluster-2.arz.oeaw.ac.at`  |
+
+Version tags matching `v<number>.<number>.<number>` also use the production environments. These are
+configured targets; a deployment may not have succeeded or be reachable at each URL.
+
 ## License
 
 MIT â€” see the `license` file for details.

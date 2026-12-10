@@ -86,6 +86,7 @@ Rendered as [geo-map-window-content.vue](../app/components/geo-map-window-conten
   hideDefaultLayers?: boolean;
   enabledDatasets?: string[];
   showCitation?: boolean;
+  enabledDatasets?: string[];
   dataListLayers?: Array<{
     id: string;
     title: string;
@@ -115,6 +116,10 @@ Rendered as [geo-map-window-content.vue](../app/components/geo-map-window-conten
 - `scope` is part of the window identity (windows with the same endpoint, query and scope are reused
   instead of duplicated) and `hideDefaultLayers` is accepted by the schema but currently not read by
   the map component.
+- `enabledDatasets` (dataset IDs, e.g. `"configured:corpus"`) is applied once per map window as an
+  initial default: listed datasets are enabled on the map when the window first sees the store's
+  layers. It never disables datasets, unknown IDs are ignored, and later user toggles are kept. The
+  list is persisted in the URL and is not part of the window identity.
 
 ### `Text`
 
