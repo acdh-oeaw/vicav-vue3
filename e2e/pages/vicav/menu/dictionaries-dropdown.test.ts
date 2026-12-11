@@ -23,7 +23,8 @@ test.describe("Desktop Menu - Dictionaries Dropdown", () => {
 		const expectedItems = [
 			"All Dictionaries in Bibl. on Map",
 			"All VICAV Dictionaries on Map",
-			"Query the VICAV Dictionaries",
+			// Disabled until multi dictionary search is implemented
+			//"Query the VICAV Dictionaries",
 			"TUNICO Dictionary",
 			"Damascus Dictionary",
 			"Cairo Dictionary",
@@ -41,6 +42,6 @@ test.describe("Desktop Menu - Dictionaries Dropdown", () => {
 
 		// expect: All 10 menu items are visible with proper separators
 		const dropdownItems = dropdown.locator("[data-slot=navigation-menu-link]");
-		await expect(dropdownItems).toHaveCount(10);
+		await expect(dropdownItems).toHaveCount(9);
 	});
 });
