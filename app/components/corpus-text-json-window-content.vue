@@ -12,9 +12,9 @@ import InfiniteLoading from "v3-infinite-loading";
 import type { StateHandler } from "v3-infinite-loading/lib/types";
 import type { z } from "zod";
 
-import type { Div } from "@/lib/api-client";
 import { useTeiHeadersStore } from "@/stores/use-tei-headers-store.ts";
 import type { CorpusTextSchema } from "@/types/global.ts";
+import type { CorpusTextBlock } from "@/types/teiCorpus.ts";
 import { getCorpusRowText } from "@/utils/corpus-transcription.ts";
 
 const props = defineProps<{
@@ -49,8 +49,8 @@ const {
 	hasLinguisticAnnotations: blockHasLinguisticAnnotations,
 } = useCorpusAnnotationAvailability();
 
-const annotationBlocks = ref<Array<Div>>([]);
-const displayAnnotationBlocks = ref<Array<Div>>([]);
+const annotationBlocks = ref<Array<CorpusTextBlock>>([]);
+const displayAnnotationBlocks = ref<Array<CorpusTextBlock>>([]);
 const inlineLinguisticAnnotations = ref<false | true | "indeterminate">(true);
 const inlineTranslations = ref<false | true | "indeterminate">(true);
 const denseTeiHeader = ref<false | true | "indeterminate">(true);
@@ -89,7 +89,7 @@ const enabledOptions = computed<Array<string>>({
 
 const api = useApiClient();
 
-async function copyRowText(div: Div) {
+async function copyRowText(div: CorpusTextBlock) {
 	try {
 		await navigator.clipboard.writeText(getCorpusRowText(div, getUtterances));
 		toastStore.addToast({
@@ -119,13 +119,13 @@ const loadNextPage = async function () {
 		{ headers: { Accept: "application/json" } },
 	);
 	if ("doc" in text.data && text.data.doc !== undefined) {
-		const newDivs: Array<Div> = [];
+		const newDivs: Array<CorpusTextBlock> = [];
 		text.data.doc.divs.forEach((div) => {
 			if (div.u && Array.isArray(div.u.$$)) {
 				newDivs.push(div);
 			} else if (div.us && Array.isArray(div.us)) {
 				div.us.forEach((u, i) => {
-					const newDiv: Div = { ...div, us: [u] };
+					const newDiv: CorpusTextBlock = { ...div, us: [u] };
 					if (i + 1 !== div.us?.length) {
 						delete newDiv.Translation_spanGrp;
 					}

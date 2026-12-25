@@ -7,8 +7,8 @@
 		"NUXT_PUBLIC_REDMINE_ID": "22038"
 	},
 	"remoteEnv": {
-		"PATH": "${containerEnv:PATH}:/workspaces/vicav-vue3/node_modules/node/bin"
+		"PATH": "${containerEnv:PATH}:/workspaces/vicav-vue3/node_modules/.bin"
 	},
-	"image": "ghcr.io/pnpm/pnpm:11",
+	"image": "ghcr.io/pnpm/pnpm:12",
 	"updateContentCommand": "apt update && apt -y install git"
 }
