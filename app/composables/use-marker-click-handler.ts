@@ -9,6 +9,9 @@ export function useMarkerClickHandler() {
 	 * Intercept anchor clicks to open window instead of navigating.
 	 */
 	function openNewWindowFromMarker(feature: Feature<Point, MarkerProperties>) {
+		// Plain places, e.g. from the gazetteer, have no content to open.
+		if (!feature.properties.targetType) return;
+
 		const item = { ...feature.properties };
 
 		// if the marker has a targetId referring to an entry in the navbar (defined in projectConfig),
