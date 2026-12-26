@@ -27,6 +27,9 @@ interface Props {
 }
 
 const props = defineProps<Props>();
+const emit = defineEmits<{
+	(event: "update:params", params: Props["params"]): void;
+}>();
 const { title, params } = toRefs(props);
 const { data: projectData } = useProjectInfo();
 const dataListMapStore = useDataListMapStore();
@@ -272,6 +275,7 @@ const hasSpatialData = computed(() =>
 				:highlighted-id="highlightedLocationId"
 				:markers="markers"
 				:width="width"
+				@clear-highlight="emit('update:params', { ...params, queryString: '' })"
 				@marker-click="onMarkerClick"
 			/>
 

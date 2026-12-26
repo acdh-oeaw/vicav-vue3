@@ -23,6 +23,7 @@ function updateWindowParams(params: WindowItem["params"]) {
 		v-if="props.item.targetType === 'WMap'"
 		:params="props.item.params"
 		:title="props.item.label"
+		@update:params="updateWindowParams"
 	/>
 	<TextWindowContent
 		v-else-if="props.item.targetType === 'Text'"

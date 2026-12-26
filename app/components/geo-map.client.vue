@@ -44,6 +44,7 @@ const props = defineProps<Props>();
 const emit = defineEmits<{
 	(event: "ready", map: LeafletMap): void;
 	(event: "marker-click", feature: Feature<Point, MarkerProperties>): void;
+	(event: "clear-highlight"): void;
 }>();
 
 const { data: config } = useGeoMapConfig();
@@ -309,6 +310,10 @@ function updateHighlight() {
 	highlightedLayer = layers.find(isHighlighted);
 }
 
+function clearHighlight() {
+	if (props.highlightedId) emit("clear-highlight");
+}
+
 function panToHighlighted() {
 	const layer = context.featureGroups.markers?.getLayers().find(isHighlighted);
 	if (!(layer instanceof Marker) || context.map === null) return;
@@ -379,6 +384,7 @@ onMounted(async () => {
 		onEachFeature(feature, layer) {
 			layer.on({
 				async click() {
+					clearHighlight();
 					layer.unbindPopup();
 					openedPopupId.value = null;
 					const id = context.featureGroups.markers?.getLayerId(layer);
@@ -410,6 +416,8 @@ onMounted(async () => {
 	}).addTo(context.map);
 
 	updateMarkers();
+	// Marker clicks do not bubble to the map, they clear the highlight on their own.
+	context.map.on("click", clearHighlight);
 	context.map.on("zoomend", () => {
 		updatePopups();
 	});
@@ -435,8 +443,9 @@ watch(
 
 watch(
 	() => props.highlightedId,
-	() => {
-		context.map?.closePopup();
+	(highlightedId) => {
+		// The highlight may be cleared by a click on a marker, which opens a popup.
+		if (highlightedId) context.map?.closePopup();
 		updateHighlight();
 		updateTooltips();
 		panToHighlighted();
