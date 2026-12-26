@@ -50,6 +50,7 @@ mockNuxtImport("useGeoMarkerLayers", () => () => ({ value: [] }));
 mockComponent("GeoMap", () => ({
 	name: "GeoMap",
 	props: ["markers", "highlightedId"],
+	emits: ["clear-highlight"],
 	template: "<div />",
 }));
 mockComponent("VisualisationContainer", () => ({
@@ -109,6 +110,9 @@ describe("text places layers", () => {
 		await nextTick();
 		expect(map.props("highlightedId")).toBe("40,37");
 		expect(map.props("markers")).toBe(markers);
+
+		(map.vm as unknown as { $emit: (event: string) => void }).$emit("clear-highlight");
+		expect(wrapper.emitted("update:params")).toEqual([[params]]);
 		wrapper.unmount();
 	});
 });
