@@ -46,6 +46,9 @@ export const SimpleTEIMetadataSchema = z.object({
 	title: z.string(),
 	author: z.array(AuthorSchema),
 	recording: z.array(AuthorSchema),
+	responsibilities: z
+		.array(z.object({ role: z.string(), people: z.array(AuthorSchema) }))
+		.optional(),
 	principal: z.array(AuthorSchema),
 	transcription: z.array(AuthorSchema),
 	"transfer to ELAN": z.array(AuthorSchema),

@@ -42,29 +42,22 @@ function toggleSpeakerCard(index: number) {
 				<tr></tr>
 			</thead>
 			<tbody>
-				<tr>
-					<th class="w-fit pr-4 text-left whitespace-nowrap">Recording:</th>
+				<tr v-for="{ role, people } in teiHeader?.responsibilities" :key="role">
+					<th class="w-fit pr-4 text-left whitespace-nowrap">
+						{{ role.charAt(0).toUpperCase() + role.slice(1) }}:
+					</th>
 					<td>
-						{{ teiHeader?.recording?.map((p) => [p.given, p.family].join(" ")).join(", ") }}
+						{{
+							people
+								.map(({ given, family }) => [given, family].filter(Boolean).join(" "))
+								.filter(Boolean)
+								.join(", ")
+						}}
 					</td>
 				</tr>
 				<tr>
 					<th class="w-fit pr-4 text-left whitespace-nowrap">Recording date:</th>
 					<td>{{ teiHeader?.recordingDate }}</td>
-				</tr>
-				<tr>
-					<th class="w-fit pr-4 text-left whitespace-nowrap">Transcribed by:</th>
-					<td>
-						{{ teiHeader?.transcription?.map((p) => [p.given, p.family].join(" ")).join(", ") }}
-					</td>
-				</tr>
-				<tr v-if="teiHeader?.hasOwnProperty('transfer to ELAN')">
-					<th class="w-fit pr-4 text-left whitespace-nowrap">Transferred to ELAN:</th>
-					<td>
-						{{
-							teiHeader?.["transfer to ELAN"]?.map((p) => [p.given, p.family].join(" ")).join(", ")
-						}}
-					</td>
 				</tr>
 				<tr v-if="publication">
 					<th class="w-fit pr-4 text-left align-text-top whitespace-nowrap">Published in:</th>

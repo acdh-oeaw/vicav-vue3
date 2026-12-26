@@ -297,7 +297,7 @@ describe("useTeiHeadersStore ETag memo", () => {
 	it("resolves named references and inline authors, preserving first-match order and fallbacks", async () => {
 		const item = makeTeiCorpusItem("vicav_corpus");
 		const namedReference = {
-			"@ref": "corpus:AB",
+			"@ref": "#AB",
 			forename: { $: "First" },
 			surname: { $: "Author" },
 		};
