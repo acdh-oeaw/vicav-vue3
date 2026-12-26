@@ -6,11 +6,13 @@ import {
 	onScopeDispose,
 	ref,
 	shallowReactive,
+	shallowRef,
 	toRef,
 	watch,
 } from "vue";
 
 import { mapDatasetColors, mapDatasetRegistryVersion, mapDatasets } from "@/config/map-datasets.ts";
+import type { FeatureCollection } from "@/lib/api-client";
 import {
 	getSimpleMetadataValue,
 	simpleMetadataAccessors,
@@ -21,8 +23,11 @@ import type {
 	DataListMapLayer,
 	DataListWindowItem,
 	SimpleMetadataListState,
+	TextPlacesReference,
 } from "@/types/global.ts";
 import type { simpleTEIMetadata } from "@/types/teiCorpus.ts";
+import { describeApiError } from "@/utils/api-error.ts";
+import { getGazetteerMarkers, isGazetteer } from "@/utils/gazetteer-markers.ts";
 import { createSimpleMetadataTable } from "@/utils/simple-metadata-table.ts";
 
 function normalizeReference(reference: string): string {
@@ -50,6 +55,15 @@ interface DatasetRecord {
 	mapped: boolean;
 	listState?: SimpleMetadataListState;
 	defaultFacets: NonNullable<SimpleMetadataListState["facets"]>;
+}
+
+interface TextPlacesRecord extends TextPlacesReference {
+	color: string;
+	enabled: boolean;
+}
+
+function textPlacesId(textId: string): string {
+	return `places:${textId}`;
 }
 
 function dataTypesKey(dataTypes: DatasetDefinition["dataTypes"]): string {
@@ -84,7 +98,83 @@ export const useDataListMapStore = defineStore("data-list-map", () => {
 	>(null);
 	let inFlight: Promise<void> | null = null;
 	const metadataStore = useTeiHeadersStore();
-	const layers = computed<Record<string, DataListMapLayer>>(() =>
+	const toastsStore = useToastsStore();
+	const api = useApiClient();
+	const { data: projectData } = useProjectInfo();
+
+	/** Layers with all gazetteer places a text refers to, by layer id. */
+	const textPlaces = ref<Record<string, TextPlacesRecord>>({});
+	const textPlacesReferences = computed<Array<TextPlacesReference>>(() =>
+		Object.values(textPlaces.value).map(({ textId, title }) => ({ textId, title })),
+	);
+	const fetchedGazetteer = shallowRef<FeatureCollection>();
+	let gazetteerRequest: Promise<FeatureCollection> | null = null;
+	const gazetteer = computed(
+		() =>
+			(
+				projectData.value?.projectConfig?.staticData?.geo as Array<FeatureCollection> | undefined
+			)?.find(isGazetteer) ?? fetchedGazetteer.value,
+	);
+
+	/** Most projects embed the gazetteer in their config, it is only requested if they don't. */
+	async function loadGazetteer(): Promise<FeatureCollection> {
+		if (gazetteer.value) return gazetteer.value;
+		gazetteerRequest ??= api.vicav
+			.getGeojsonGazetteer({ headers: { accept: "application/json" } })
+			.then(({ data }) => {
+				fetchedGazetteer.value = data;
+				return data;
+			})
+			.finally(() => {
+				gazetteerRequest = null;
+			});
+		return gazetteerRequest;
+	}
+
+	const textPlacesLayers = computed<Record<string, DataListMapLayer>>(() =>
+		Object.fromEntries(
+			Object.entries(textPlaces.value).map(([id, { textId, title, color, enabled }]) => [
+				id,
+				{ id, title, color, enabled, markers: resolveTextPlaces(textId) },
+			]),
+		),
+	);
+
+	function resolveTextPlaces(textId: string): DataListMapLayer["markers"] {
+		if (!gazetteer.value) return [];
+		return getGazetteerMarkers(gazetteer.value, { textId }).flatMap(({ geometry, properties }) => {
+			const coordinates = GeoCoordinatesSchema.safeParse(geometry.coordinates);
+			if (!coordinates.success || !properties.textId) return [];
+			const { label } = properties;
+			return [{ id: properties.textId, label, placeName: label, coordinates: coordinates.data }];
+		});
+	}
+
+	function showTextPlaces({ textId, title }: TextPlacesReference): void {
+		const id = textPlacesId(textId);
+		const existing = textPlaces.value[id];
+		if (existing) {
+			existing.enabled = true;
+		} else {
+			const usedColors = new Set(
+				[...mapDatasets, ...Object.values(records.value), ...Object.values(textPlaces.value)].map(
+					({ color }) => color,
+				),
+			);
+			const color = mapDatasetColors.find((color) => !usedColors.has(color)) ?? colorFor(id);
+			textPlaces.value[id] = { textId, title, color, enabled: true };
+		}
+		loadGazetteer().catch((error: unknown) => {
+			toastsStore.addToast({
+				title: "Error",
+				description: describeApiError(error),
+				type: "foreground",
+				variant: "negative",
+			});
+		});
+	}
+
+	const datasetLayers = computed<Record<string, DataListMapLayer>>(() =>
 		Object.fromEntries(
 			[...runtimeDatasets]
 				.filter(([, dataset]) => dataset.mapped.value)
@@ -104,8 +194,8 @@ export const useDataListMapStore = defineStore("data-list-map", () => {
 				]),
 		),
 	);
+	const layers = computed(() => ({ ...datasetLayers.value, ...textPlacesLayers.value }));
 	const colorsById = ref<Record<string, string>>({});
-	const { data: projectData } = useProjectInfo();
 
 	function colorFor(id: string): string {
 		const current = colorsById.value[id];
@@ -334,6 +424,7 @@ export const useDataListMapStore = defineStore("data-list-map", () => {
 				if (initialization.value?.projectIdentity !== source.projectIdentity) {
 					for (const id of Object.keys(records.value)) removeDataset(id);
 					aliases.value = {};
+					textPlaces.value = {};
 				}
 				consolidateDatasets();
 				reconcileConfiguredDatasets();
@@ -391,6 +482,7 @@ export const useDataListMapStore = defineStore("data-list-map", () => {
 				(layer) =>
 					!records.value[layer.id] &&
 					!aliases.value[layer.id] &&
+					!textPlaces.value[layer.id] &&
 					!mapDatasets.some((config) => config.id === layer.id),
 			),
 		];
@@ -426,6 +518,11 @@ export const useDataListMapStore = defineStore("data-list-map", () => {
 	}
 
 	function toggleLayer(id: string) {
+		const places = textPlaces.value[id];
+		if (places) {
+			places.enabled = !places.enabled;
+			return;
+		}
 		const dataset = runtimeDatasets.get(id);
 		if (dataset) setEnabled(id, !dataset.enabled.value);
 	}
@@ -452,6 +549,10 @@ export const useDataListMapStore = defineStore("data-list-map", () => {
 
 	return {
 		datasets,
+		textPlaces,
+		textPlacesReferences,
+		showTextPlaces,
+		loadGazetteer,
 		records,
 		aliases,
 		attachList,
