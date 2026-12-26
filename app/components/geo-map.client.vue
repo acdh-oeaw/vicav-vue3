@@ -11,6 +11,7 @@ import {
 	type Map as LeafletMap,
 	map as createMap,
 	type Marker as LeafletMarker,
+	Marker,
 	marker,
 	type Point as LeafletPoint,
 } from "leaflet";
@@ -30,6 +31,8 @@ interface Props {
 	width: number;
 	markerType?: MarkerType;
 	selection?: [number, number];
+	/** Id of the feature that should stand out from the other markers. */
+	highlightedId?: string;
 	useCustomClickHandler?: boolean;
 	showSingleMarkerPopup?: boolean;
 	/** List active feature values (with links) per location instead of just the locations. */
@@ -241,6 +244,7 @@ function updateMarkers(updateViewport = true) {
 		});
 	});
 
+	updateHighlight();
 	updateTooltips();
 
 	if (updateViewport) fitAllMarkersOnViewport();
@@ -262,7 +266,12 @@ function fitAllMarkersOnViewport() {
 	if (context.featureGroups.markers !== null) {
 		const boundingBox = context.featureGroups.markers.getBounds();
 		if (typeof boundingBox === "object" && Object.keys(boundingBox).length > 0) {
-			context.map?.fitBounds(boundingBox, { animate: false });
+			// A single location has no extent, so without a limit it would be shown at street level.
+			const isSingleLocation = boundingBox.getNorthEast().equals(boundingBox.getSouthWest());
+			context.map?.fitBounds(boundingBox, {
+				animate: false,
+				...(isSingleLocation ? { maxZoom: 10 } : {}),
+			});
 		}
 	}
 }
@@ -277,8 +286,44 @@ function getLayerFeature(layer: Layer) {
 		: undefined;
 }
 
+function isHighlighted(layer: Layer) {
+	return Boolean(props.highlightedId) && getLayerFeature(layer)?.id === props.highlightedId;
+}
+
+let highlightedLayer: Layer | undefined;
+
+/** Enlarges the highlighted marker, puts it on top, and fades all others. */
+function updateHighlight() {
+	const layers = context.featureGroups.markers?.getLayers() ?? [];
+	const hasHighlight = layers.some(isHighlighted);
+	layers.forEach((layer) => {
+		if (!(layer instanceof Marker)) return;
+		const highlighted = isHighlighted(layer);
+		const colors = (getLayerFeature(layer)?.properties as DataListMapMarkerProperties | undefined)
+			?.dataListMapColors;
+		if (colors?.length && highlighted !== (layer === highlightedLayer))
+			layer.setIcon(getDataListMarkerIcon(colors, highlighted));
+		layer.setZIndexOffset(highlighted ? 10000 : 0);
+		layer.setOpacity(hasHighlight && !highlighted ? 0.5 : 1);
+	});
+	highlightedLayer = layers.find(isHighlighted);
+}
+
+function panToHighlighted() {
+	const layer = context.featureGroups.markers?.getLayers().find(isHighlighted);
+	if (!(layer instanceof Marker) || context.map === null) return;
+	if (!context.map.getBounds().contains(layer.getLatLng())) context.map.panTo(layer.getLatLng());
+}
+
 function syncLayerTooltip(layer: Layer) {
 	layer.unbindTooltip();
+	const feature = getLayerFeature(layer);
+	if (feature == null || !isHighlighted(layer)) return;
+	layer.bindTooltip(getTooltipContent(feature), {
+		direction: "top",
+		offset: [0, -20],
+		permanent: true,
+	});
 }
 
 function showHoverTooltip(layer: Layer) {
@@ -297,9 +342,9 @@ function sanitizeColor(color: string): string {
 	return /^#[\da-f]{6}$/i.test(color) ? color : "#64748b";
 }
 
-function getDataListMarkerIcon(colors: Array<string>) {
+function getDataListMarkerIcon(colors: Array<string>, highlighted = false) {
 	return divIcon({
-		className: "custom-marker-icon",
+		className: highlighted ? "custom-marker-icon geo-map-highlighted-marker" : "custom-marker-icon",
 		html: getDataListMarkerSVG(colors.map(sanitizeColor)).outerHTML,
 	});
 }
@@ -388,6 +433,16 @@ watch(
 	},
 );
 
+watch(
+	() => props.highlightedId,
+	() => {
+		context.map?.closePopup();
+		updateHighlight();
+		updateTooltips();
+		panToHighlighted();
+	},
+);
+
 const resize = debounce(() => {
 	if (context.map === null) {
 		return;
@@ -465,6 +520,12 @@ provide(key, context);
 
 .leaflet-container:focus {
 	outline: none;
+}
+
+/* Leaflet positions the icon with an inline transform, so only its content can be scaled. */
+.geo-map-highlighted-marker > div {
+	filter: drop-shadow(0 0 1px rgb(0 0 0 / 80%));
+	scale: 2.5;
 }
 
 /** Fix a11y issues. */

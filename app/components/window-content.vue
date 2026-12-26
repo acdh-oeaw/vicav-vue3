@@ -24,7 +24,11 @@ function updateWindowParams(params: WindowItem["params"]) {
 		:params="props.item.params"
 		:title="props.item.label"
 	/>
-	<TextWindowContent v-else-if="props.item.targetType === 'Text'" :params="props.item.params" />
+	<TextWindowContent
+		v-else-if="props.item.targetType === 'Text'"
+		:params="props.item.params"
+		:title="props.item.label"
+	/>
 	<SampleTextWindowContent
 		v-else-if="props.item.targetType === 'SampleText'"
 		:params="props.item.params"
