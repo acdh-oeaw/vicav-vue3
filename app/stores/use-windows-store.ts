@@ -2,20 +2,18 @@ import { nanoid } from "nanoid";
 import WinBox from "winbox";
 import { z } from "zod";
 
-import {
-	type OpenWindowItem,
-	QueryString,
-	Schema,
-	TeiSource,
-	type WindowItem,
-	type WindowItemMap,
-	type WindowItemTargetType,
-} from "@/types/global.ts";
+import { type OpenWindowItem, QueryString, Schema, type WindowItem } from "@/types/global.ts";
 import * as arrange from "@/utils/window-arrangement";
 import {
 	enableWindowBodyKeyboardScrollFocus,
 	focusWindowBodyKeyboardScrollTarget,
 } from "@/utils/window-body-focus.ts";
+import {
+	applyWindowControls,
+	defineWindowControl,
+	getWindowControlStates,
+	type WindowControl,
+} from "@/utils/window-controls.ts";
 import { getWindowIdentity } from "@/utils/window-identity";
 import { decodeWindowStates, encodeWindowStates } from "@/utils/window-state-codec";
 
@@ -48,20 +46,6 @@ const WindowState = z.intersection(
 	}),
 );
 export type WindowState = z.input<typeof WindowState>;
-
-interface WindowControlConfig<TTargetType extends WindowItemTargetType> {
-	targetTypes: ReadonlyArray<TTargetType>;
-	className: string;
-	title: string;
-	click: (windowItem: WindowItemMap[TTargetType]) => void;
-}
-
-//helper to preserve Param shape inference according to target type
-function defineWindowControl<TTargetType extends WindowItemTargetType>(
-	config: WindowControlConfig<TTargetType>,
-) {
-	return config;
-}
 
 export const useWindowsStore = defineStore("windows", () => {
 	const registry = ref<WindowRegistry>(new Map());
@@ -96,8 +80,9 @@ export const useWindowsStore = defineStore("windows", () => {
 		{ flush: "post" },
 	);
 
-	const windowControlConfigs = [
+	const defaultWindowControls = [
 		defineWindowControl({
+			id: "citation",
 			targetTypes: [
 				"ExploreSamples",
 				"Profile",
@@ -109,6 +94,7 @@ export const useWindowsStore = defineStore("windows", () => {
 				"Location",
 			],
 			className: "wb-cite",
+			order: 20,
 			title: "Show citation",
 			click(windowItem) {
 				updateWindowParams(windowItem.id, {
@@ -118,8 +104,10 @@ export const useWindowsStore = defineStore("windows", () => {
 			},
 		}),
 		defineWindowControl({
+			id: "variety-map",
 			targetTypes: ["ListMap"],
 			className: "wb-map",
+			order: 10,
 			title: "Open map",
 			click() {
 				openWindow(
@@ -135,9 +123,12 @@ export const useWindowsStore = defineStore("windows", () => {
 			},
 		}),
 		defineWindowControl({
+			id: "data-list-map",
 			targetTypes: ["DataList"],
 			className: "wb-map",
-			title: "Show or remove from map",
+			order: 10,
+			title: ({ params }) => (params.mapEnabled ? "Remove from map" : "Show on map"),
+			isActive: ({ params }) => params.mapEnabled === true,
 			click(windowItem) {
 				updateWindowParams(windowItem.id, {
 					...windowItem.params,
@@ -147,8 +138,10 @@ export const useWindowsStore = defineStore("windows", () => {
 			},
 		}),
 		defineWindowControl({
+			id: "variety-table",
 			targetTypes: ["GeojsonMap"],
 			className: "wb-table",
+			order: 10,
 			title: "Open table",
 			click() {
 				const table = geojsonStore.table;
@@ -166,23 +159,40 @@ export const useWindowsStore = defineStore("windows", () => {
 			},
 		}),
 		defineWindowControl({
-			targetTypes: ["ListMap"],
-			className: "wb-map",
-			title: "Open table",
-			click() {
-				openWindow(
-					{
-						targetType: "GeojsonMap",
-						params: {
-							markerType: "petal",
-						},
-						title: "Variety Data - Map View",
-					},
-					{ highlight: true },
-				);
+			id: "tei",
+			targetTypes: ["CorpusText", "Feature", "Profile", "Text", "SampleText", "DataTable"],
+			className: "wb-tei",
+			order: 30,
+			title: "Open TEI source",
+			isVisible: ({ params }) => Boolean(params.teiSource),
+			click({ params }) {
+				window.open(params.teiSource, "_blank");
 			},
 		}),
 	];
+	const windowControls = shallowReactive(
+		new Map<string, WindowControl>(defaultWindowControls.map((control) => [control.id, control])),
+	);
+
+	/** Lets features add their own title bar controls. Returns a function to remove them again. */
+	function registerWindowControl(control: WindowControl) {
+		windowControls.set(control.id, control);
+		return () => {
+			if (windowControls.get(control.id) === control) windowControls.delete(control.id);
+		};
+	}
+
+	watch(
+		() =>
+			([...registry.value.values()] as Array<OpenWindowItem>).map((window) => ({
+				window,
+				states: getWindowControlStates(window, windowControls.values()),
+			})),
+		(windows) => {
+			for (const { window, states } of windows) applyWindowControls(window, states);
+		},
+		{ immediate: true },
+	);
 
 	async function restoreState() {
 		cancelPersistence();
@@ -361,19 +371,6 @@ export const useWindowsStore = defineStore("windows", () => {
 		//focus window when opened the first time (=now)
 		void focusWindowBodyKeyboardScrollTarget(winbox.body, null, { afterRender: true });
 
-		const teiSourceParse = TeiSource.safeParse(params);
-		if (teiSourceParse.success) {
-			winbox.addControl({
-				index: 0,
-				class: "wb-tei",
-				click: function () {
-					if (teiSourceParse.data.teiSource) {
-						window.open(teiSourceParse.data.teiSource, "_blank");
-					}
-				},
-			});
-		}
-
 		registry.value.set(id, {
 			id,
 			label: title,
@@ -386,45 +383,7 @@ export const useWindowsStore = defineStore("windows", () => {
 		if (w == null) return;
 
 		focusOrder.set(id, ++focusSequence);
-		addConfiguredWindowControls(w);
 		return w;
-	}
-
-	function addConfiguredWindowControls(windowItem: OpenWindowItem) {
-		windowControlConfigs.forEach((config) => {
-			const targetTypes: ReadonlyArray<WindowItemTargetType> = config.targetTypes;
-			if (!targetTypes.includes(windowItem.targetType)) return;
-
-			windowItem.winbox.addControl({
-				index: 0,
-				class: config.className,
-				click: function () {
-					config.click(windowItem as never);
-				},
-			});
-
-			const winboxElement = windowItem.winbox.dom as HTMLElement;
-			const controls = winboxElement.querySelectorAll(`.${config.className}`);
-			if (controls.length > 0) {
-				const el = controls[0] as HTMLSpanElement;
-				el.title = config.title;
-			}
-		});
-		updateDataListMapControlState(windowItem);
-	}
-
-	function updateDataListMapControlState(windowItem: OpenWindowItem) {
-		if (windowItem.targetType !== "DataList") return;
-
-		const control = (windowItem.winbox.dom as HTMLElement).querySelector<HTMLSpanElement>(
-			".wb-map",
-		);
-		if (control == null) return;
-
-		const isMapEnabled = windowItem.params.mapEnabled === true;
-		control.classList.toggle("wb-map-active", isMapEnabled);
-		control.setAttribute("aria-pressed", String(isMapEnabled));
-		control.title = isMapEnabled ? "Remove from map" : "Show on map";
 	}
 
 	function removeWindow(id: WindowItem["id"]) {
@@ -613,7 +572,6 @@ export const useWindowsStore = defineStore("windows", () => {
 			w.label = title;
 			w.winbox.setTitle(title);
 		}
-		updateDataListMapControlState(w);
 		geometryRevision.value++;
 	}
 
@@ -625,6 +583,7 @@ export const useWindowsStore = defineStore("windows", () => {
 		removeWindow,
 		updateQueryParam,
 		updateWindowParams,
+		registerWindowControl,
 		registry,
 		arrangement,
 		setWindowArrangement,

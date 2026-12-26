@@ -6,6 +6,7 @@ import { isReactive, nextTick, reactive } from "vue";
 
 import { useOpenOrUpdateWindow } from "@/composables/use-open-or-update-window";
 import * as windowArrangement from "@/utils/window-arrangement";
+import { defineWindowControl } from "@/utils/window-controls.ts";
 import { decodeWindowStates, encodeWindowStates } from "@/utils/window-state-codec";
 
 import { useWindowsStore, type WindowState } from "./use-windows-store";
@@ -81,8 +82,10 @@ vi.mock("winbox", () => ({
 			this.title = options.title;
 			mocks.windows.push(this);
 		}
-		addControl() {
-			return undefined;
+		addControl({ index, class: className }: { index: number; class: string }) {
+			const element = document.createElement("span");
+			element.className = className;
+			this.dom.insertBefore(element, this.dom.childNodes[index] ?? null);
 		}
 		addClass(name: string) {
 			this.classes.add(name);
@@ -536,6 +539,83 @@ describe("window opening and persistence", () => {
 		await persist();
 		expect(decodeWindowStates(mocks.navigate.mock.calls.at(-1)![0].query.w!)).toEqual([]);
 	});
+	describe("title bar controls", () => {
+		function controls(window: ReturnType<ReturnType<typeof useWindowsStore>["openWindow"]>) {
+			return [...(window!.winbox.dom as HTMLElement).querySelectorAll<HTMLElement>("span")];
+		}
+
+		it("shows a single map control on the variety data list", async () => {
+			const window = useWindowsStore().openWindow({
+				targetType: "ListMap",
+				title: "List",
+				params: { queryString: "" },
+			});
+			await nextTick();
+			expect(controls(window).map(({ title }) => title)).toEqual(["Open map"]);
+		});
+
+		it("shows the TEI control only with a source and opens the current one", async () => {
+			const open = vi.spyOn(globalThis.window, "open").mockReturnValue(null);
+			const store = useWindowsStore();
+			const window = store.openWindow({ ...text(), params: { textId: "one", teiSource: "" } })!;
+			await nextTick();
+			expect(controls(window).map(({ title }) => title)).toEqual(["Show citation"]);
+
+			for (const teiSource of ["https://example.org/1", "https://example.org/2"]) {
+				store.updateWindowParams(window.id, { textId: "one", teiSource });
+				await nextTick();
+				expect(controls(window)).toHaveLength(2);
+				controls(window)[1]!.click();
+				expect(open).toHaveBeenLastCalledWith(teiSource, "_blank");
+			}
+			open.mockRestore();
+		});
+
+		it("switches the map state of data lists", async () => {
+			const window = useWindowsStore().openWindow({
+				targetType: "DataList",
+				title: "List",
+				params: { dataTypes: ["CorpusText"] },
+			});
+			await nextTick();
+			const control = controls(window)[0]!;
+			expect(control.getAttribute("aria-pressed")).toBe("false");
+			control.click();
+			await nextTick();
+			expect(control.getAttribute("aria-pressed")).toBe("true");
+			expect(control.title).toBe("Remove from map");
+		});
+
+		it("registers, replaces and unregisters controls of open windows", async () => {
+			const store = useWindowsStore();
+			const window = store.openWindow(text());
+			const create = (title: string, click = vi.fn()) =>
+				defineWindowControl({
+					id: "extra",
+					targetTypes: ["Text"],
+					className: "wb-map",
+					order: 10,
+					title,
+					click,
+				});
+			const titles = async () => {
+				await nextTick();
+				return controls(window).map(({ title }) => title);
+			};
+			const unregisterFirst = store.registerWindowControl(create("First"));
+			expect(await titles()).toEqual(["First", "Show citation"]);
+			const click = vi.fn();
+			const unregisterSecond = store.registerWindowControl(create("Second", click));
+			expect(await titles()).toEqual(["Second", "Show citation"]);
+			controls(window)[0]!.click();
+			expect(click).toHaveBeenCalledTimes(1);
+			unregisterFirst();
+			expect(await titles()).toEqual(["Second", "Show citation"]);
+			unregisterSecond();
+			expect(await titles()).toEqual(["Show citation"]);
+		});
+	});
+
 	it("restores the legacy z geometry field", async () => {
 		const store = useWindowsStore();
 		disposeStore = () => {
