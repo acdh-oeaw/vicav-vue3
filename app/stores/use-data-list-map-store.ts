@@ -150,6 +150,10 @@ export const useDataListMapStore = defineStore("data-list-map", () => {
 		});
 	}
 
+	function hasTextPlaces(textId: string): boolean {
+		return gazetteer.value != null && getGazetteerMarkers(gazetteer.value, { textId }).length > 0;
+	}
+
 	function showTextPlaces({ textId, title }: TextPlacesReference): void {
 		const id = textPlacesId(textId);
 		const existing = textPlaces.value[id];
@@ -551,6 +555,7 @@ export const useDataListMapStore = defineStore("data-list-map", () => {
 		datasets,
 		textPlaces,
 		textPlacesReferences,
+		hasTextPlaces,
 		showTextPlaces,
 		loadGazetteer,
 		records,
