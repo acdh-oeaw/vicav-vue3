@@ -20,11 +20,33 @@ export function useDataListWindowToggle() {
 		return lists;
 	});
 
+	function findTextWindows(id: string): Array<OpenWindowItem> {
+		const textId = datasetsStore.textPlaces[id]?.textId;
+		if (textId == null) return [];
+		return [...windowsStore.registry.values()].filter(
+			(window) => window.targetType === "Text" && window.params.textId === textId,
+		);
+	}
+
 	function isListOpen(id: string): boolean {
+		if (datasetsStore.textPlaces[id]) return findTextWindows(id).length > 0;
 		return listsByDataset.value.has(id);
 	}
 
 	function toggleList(id: string): void {
+		const text = datasetsStore.textPlaces[id];
+		if (text) {
+			const textWindows = findTextWindows(id);
+			for (const window of textWindows) windowsStore.removeWindow(window.id);
+			if (textWindows.length === 0) {
+				windowsStore.addWindow({
+					targetType: "Text",
+					title: text.title,
+					params: { textId: text.textId },
+				});
+			}
+			return;
+		}
 		const record = datasetsStore.records[id];
 		if (!record) return;
 		const lists = listsByDataset.value.get(id);

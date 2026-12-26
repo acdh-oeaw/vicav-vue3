@@ -110,7 +110,7 @@ const isWindowManagerVisible = computed(() => {
 </script>
 
 <template>
-	<div class="grid max-h-screen min-h-full grid-rows-[auto_1fr_auto] overflow-hidden bg-neutral-50">
+	<div class="grid max-h-screen min-h-full grid-rows-[auto_1fr_auto] overflow-clip bg-neutral-50">
 		<SkipLink :target-id="mainContentId">Skip to main content</SkipLink>
 
 		<AppHeader />

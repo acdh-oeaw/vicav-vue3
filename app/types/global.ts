@@ -203,7 +203,8 @@ export const DataListMapMarkerSchema = z.object({
 	label: z.string(),
 	placeName: z.string().optional(),
 	alt: z.string().optional(),
-	dataType: DataTypesEnum,
+	/** Missing for plain places, which have no content to open. */
+	dataType: DataTypesEnum.optional(),
 	coordinates: z.tuple([z.number(), z.number()]),
 });
 export const DataListMapLayerSchema = z.object({
@@ -214,6 +215,11 @@ export const DataListMapLayerSchema = z.object({
 	markers: z.array(DataListMapMarkerSchema),
 });
 export type DataListMapLayer = z.infer<typeof DataListMapLayerSchema>;
+export const TextPlacesReferenceSchema = z.object({
+	textId: z.string(),
+	title: z.string(),
+});
+export type TextPlacesReference = z.infer<typeof TextPlacesReferenceSchema>;
 export const GeoMapSchema = z.object({
 	targetType: z.literal("WMap"),
 	params: QueryString.extend({
@@ -224,6 +230,8 @@ export const GeoMapSchema = z.object({
 		hideDefaultLayers: z.boolean().optional(),
 		enabledDatasets: z.array(z.string()).optional(),
 		dataListLayers: z.array(DataListMapLayerSchema).optional(),
+		/** Texts whose places are shown as layers. `queryString` is the id of the highlighted place. */
+		textPlaces: z.array(TextPlacesReferenceSchema).optional(),
 	}).extend(ShowCitation.partial().shape),
 });
 export type GeoMapWindowItem = WindowItemBase & z.infer<typeof GeoMapSchema>;

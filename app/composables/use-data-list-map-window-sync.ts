@@ -1,5 +1,6 @@
 import { computed, watch } from "vue";
 
+import { dataListsMapTitle } from "@/composables/use-text-places-map.ts";
 import { useDataListMapStore } from "@/stores/use-data-list-map-store.ts";
 import { useWindowsStore } from "@/stores/use-windows-store.ts";
 import type { OpenWindowItem } from "@/types/global.ts";
@@ -14,6 +15,7 @@ export function useDataListMapWindowSync() {
 		),
 	);
 	const initialEnabledApplied = new Set<string>();
+	const registeredTexts = new Set<string>();
 
 	watch(
 		[() => dataListMapStore.layers, mapWindow],
@@ -22,7 +24,10 @@ export function useDataListMapWindowSync() {
 			const newlyEnabled =
 				previousLayers &&
 				layers.some(
-					(layer) => layer.enabled !== false && previousLayers[layer.id]?.enabled !== true,
+					(layer) =>
+						!dataListMapStore.textPlaces[layer.id] &&
+						layer.enabled !== false &&
+						previousLayers[layer.id]?.enabled !== true,
 				);
 			if (window) {
 				if (
@@ -33,18 +38,31 @@ export function useDataListMapWindowSync() {
 					initialEnabledApplied.add(window.id);
 					dataListMapStore.applyInitialEnabled(window.params.enabledDatasets);
 				}
+				// Layers are not part of the persisted window state, only the texts they come from.
+				for (const text of window.params.textPlaces ?? []) {
+					if (!registeredTexts.has(`${window.id}:${text.textId}`)) {
+						registeredTexts.add(`${window.id}:${text.textId}`);
+						if (!dataListMapStore.textPlacesReferences.some(({ textId }) => textId === text.textId))
+							dataListMapStore.showTextPlaces(text);
+					}
+				}
+				const textPlaces = dataListMapStore.textPlacesReferences;
 				const mergedLayers = dataListMapStore.mergeMapLayers(window.params.dataListLayers);
-				if (JSON.stringify(window.params.dataListLayers) !== JSON.stringify(mergedLayers)) {
+				if (
+					JSON.stringify(window.params.dataListLayers) !== JSON.stringify(mergedLayers) ||
+					JSON.stringify(window.params.textPlaces ?? []) !== JSON.stringify(textPlaces)
+				) {
 					windowsStore.updateWindowParams(window.id, {
 						...window.params,
 						dataListLayers: mergedLayers,
+						textPlaces: textPlaces.length > 0 ? textPlaces : undefined,
 					});
 				}
 				if (newlyEnabled) windowsStore.arrangeDataListsAndMap();
 			} else if (newlyEnabled) {
 				windowsStore.addWindow({
 					targetType: "WMap",
-					title: "Data lists map",
+					title: dataListsMapTitle,
 					params: { endpoint: "data_markers", queryString: "", dataListLayers: layers },
 				});
 				windowsStore.arrangeDataListsAndMap();

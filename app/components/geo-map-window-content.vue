@@ -8,7 +8,7 @@ import type { GeoMapToolbarOption } from "@/components/geo-map-toolbar.vue";
 import { useDataListWindowToggle } from "@/composables/use-data-list-window-toggle.ts";
 import type { GeoTargetTypeParameters } from "@/lib/api-client";
 import { useDataListMapStore } from "@/stores/use-data-list-map-store.ts";
-import { type GeoMapSchema, GeoMapSubnavItemSchema } from "@/types/global";
+import { type DataListMapLayer, type GeoMapSchema, GeoMapSubnavItemSchema } from "@/types/global";
 
 type ItemId = string;
 type DataListMarkerFeature = Feature<
@@ -27,6 +27,9 @@ interface Props {
 }
 
 const props = defineProps<Props>();
+const emit = defineEmits<{
+	(event: "update:params", params: Props["params"]): void;
+}>();
 const { title, params } = toRefs(props);
 const { data: projectData } = useProjectInfo();
 const dataListMapStore = useDataListMapStore();
@@ -41,9 +44,28 @@ const createId = function (params: Zod.infer<typeof GeoMapSchema>["params"]): It
 };
 
 const isDataListMap = computed(() => params.value.endpoint === "data_markers");
-const dataListLayers = computed(() => {
+const dataListLayers = computed<Array<DataListMapLayer> | undefined>((previous) => {
 	if (!isDataListMap.value) return params.value.dataListLayers;
-	return dataListMapStore.mergeMapLayers(params.value.dataListLayers);
+	const layers = dataListMapStore.mergeMapLayers(params.value.dataListLayers);
+	// Keep the array when only other params changed, new markers would reset the map viewport.
+	const isUnchanged =
+		previous?.length === layers.length && previous.every((layer, index) => layer === layers[index]);
+	return isUnchanged ? previous : layers;
+});
+
+function getLocationId(coordinates: [number, number]): string {
+	return coordinates.join(",");
+}
+
+/** Markers are merged by location, so a place is highlighted by its coordinates. */
+const highlightedLocationId = computed(() => {
+	const placeId = params.value.queryString;
+	if (!isDataListMap.value || !placeId) return undefined;
+	const place = dataListLayers.value
+		?.filter((layer) => layer.id in dataListMapStore.textPlaces && layer.enabled !== false)
+		.flatMap((layer) => layer.markers)
+		.find((marker) => marker.id === placeId);
+	return place && getLocationId(place.coordinates);
 });
 
 function getDataListToolbarTitle(title: string): string {
@@ -60,7 +82,10 @@ const itemsById = computed(() => {
 				{
 					title: getDataListToolbarTitle(layer.title),
 					color: layer.color,
-					listOpen: dataListMapStore.records[layer.id] ? isListOpen(layer.id) : undefined,
+					listOpen:
+						layer.id in dataListMapStore.records || layer.id in dataListMapStore.textPlaces
+							? isListOpen(layer.id)
+							: undefined,
 				},
 			]),
 		);
@@ -101,7 +126,7 @@ const selected = ref<Set<ItemId>>(
 function onSelect(id: ItemId) {
 	if (id.startsWith("data-list:")) {
 		const mapSyncId = id.slice("data-list:".length);
-		if (dataListMapStore.datasets.has(mapSyncId)) {
+		if (dataListMapStore.datasets.has(mapSyncId) || mapSyncId in dataListMapStore.textPlaces) {
 			dataListMapStore.toggleLayer(mapSyncId);
 			return;
 		}
@@ -172,14 +197,15 @@ const markers = computed<Array<Feature<Point, MarkerProperties>>>(() => {
 		for (const layer of dataListLayers.value) {
 			if (!selected.value.has(`data-list:${layer.id}`)) continue;
 			for (const marker of layer.markers) {
-				const key = marker.coordinates.join(",");
+				const key = getLocationId(marker.coordinates);
 				const location = locations.get(key) ?? [];
 				location.push(createDataListMarkerFeature(layer, marker));
 				locations.set(key, location);
 			}
 		}
-		const dataListMarkers = [...locations.values()].map((location): DataListMarkerFeature => {
-			const first = location[0]!;
+		const dataListMarkers = [...locations].map(([id, location]): DataListMarkerFeature => {
+			// prefer the label of a plain place, it is the more specific one
+			const first = location.find((marker) => !marker.properties.targetType) ?? location[0]!;
 			const linkedMarkers = [
 				...new Map(
 					location.map((marker) => [
@@ -191,6 +217,7 @@ const markers = computed<Array<Feature<Point, MarkerProperties>>>(() => {
 			const label = first.properties.name;
 			return {
 				type: "Feature",
+				id,
 				geometry: first.geometry,
 				properties: {
 					alt: label,
@@ -198,7 +225,7 @@ const markers = computed<Array<Feature<Point, MarkerProperties>>>(() => {
 						(marker) => marker.properties.dataListMapColors ?? [],
 					),
 					dataListMapMarkers: linkedMarkers,
-					hitCount: linkedMarkers.length,
+					hitCount: linkedMarkers.filter((marker) => marker.properties.targetType).length,
 					label,
 					name: label,
 					params: first.properties.params,
@@ -245,8 +272,10 @@ const hasSpatialData = computed(() =>
 			<GeoMap
 				v-if="hasSpatialData"
 				:height="height"
+				:highlighted-id="highlightedLocationId"
 				:markers="markers"
 				:width="width"
+				@clear-highlight="emit('update:params', { ...params, queryString: '' })"
 				@marker-click="onMarkerClick"
 			/>
 

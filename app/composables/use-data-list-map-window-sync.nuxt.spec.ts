@@ -3,13 +3,21 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { effectScope, nextTick, reactive } from "vue";
 
 import type { WindowRegistry, WindowState } from "@/stores/use-windows-store.ts";
-import type { DataListMapLayer, OpenWindowItem, WindowItem } from "@/types/global.ts";
+import type {
+	DataListMapLayer,
+	OpenWindowItem,
+	TextPlacesReference,
+	WindowItem,
+} from "@/types/global.ts";
 
 import { useDataListMapWindowSync } from "./use-data-list-map-window-sync.ts";
 
 const mocks = vi.hoisted(() => ({
 	dataLists: {
 		layers: {},
+		textPlaces: {},
+		textPlacesReferences: [] as Array<TextPlacesReference>,
+		showTextPlaces: vi.fn<(text: TextPlacesReference) => void>(),
 		mergeMapLayers: () => [] as Array<DataListMapLayer>,
 		applyInitialEnabled: vi.fn<(ids: Array<string> | undefined) => void>(),
 	},
@@ -52,10 +60,14 @@ describe("data list map window synchronization", () => {
 	beforeEach(() => {
 		mocks.dataLists = reactive({
 			layers: {},
+			textPlaces: {},
+			textPlacesReferences: [],
+			showTextPlaces: mocks.dataLists.showTextPlaces,
 			mergeMapLayers: () => Object.values(mocks.dataLists.layers),
 			applyInitialEnabled: mocks.dataLists.applyInitialEnabled,
 		});
 		mocks.windows.registry = reactive(new Map());
+		mocks.dataLists.showTextPlaces.mockReset();
 		mocks.dataLists.applyInitialEnabled.mockReset();
 		mocks.windows.addWindow.mockReset();
 		mocks.windows.arrangeDataListsAndMap.mockReset();
@@ -144,6 +156,26 @@ describe("data list map window synchronization", () => {
 		setLayers({ samples: layer(false) });
 		await nextTick();
 		expect(mocks.dataLists.applyInitialEnabled).not.toHaveBeenCalled();
+	});
+
+	it("registers the text places of a restored map once and keeps the highlight", async () => {
+		const text = { textId: "text1", title: "Places" };
+		mocks.dataLists.showTextPlaces.mockImplementation((reference) => {
+			mocks.dataLists.textPlaces = { "places:text1": reference };
+			mocks.dataLists.textPlacesReferences = [reference];
+			setLayers({ "places:text1": { ...layer(), id: "places:text1" } });
+		});
+		scope.run(useDataListMapWindowSync);
+		mocks.windows.registry.set("map", mapWindow({ textPlaces: [text], queryString: "bazda" }));
+		await nextTick();
+		await nextTick();
+		expect(mocks.dataLists.showTextPlaces).toHaveBeenCalledExactlyOnceWith(text);
+		expect(mocks.windows.registry.get("map")?.params).toMatchObject({
+			queryString: "bazda",
+			textPlaces: [text],
+			dataListLayers: [{ id: "places:text1" }],
+		});
+		expect(mocks.windows.arrangeDataListsAndMap).not.toHaveBeenCalled();
 	});
 
 	it("stops synchronization when the window manager scope ends", async () => {

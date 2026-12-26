@@ -9,6 +9,7 @@ import { useDataListWindowToggle } from "./use-data-list-window-toggle.ts";
 
 const mocks = vi.hoisted(() => ({
 	datasets: {
+		textPlaces: { "places:text1": { textId: "text1", title: "Places" } },
 		records: {
 			samples: {
 				title: "Sample texts",
@@ -97,6 +98,29 @@ describe("dataset list window toggling", () => {
 		toggle.toggleList("unknown");
 		expect(mocks.windows.addWindow).not.toHaveBeenCalled();
 		expect(mocks.windows.removeWindow).not.toHaveBeenCalled();
+		scope.stop();
+	});
+});
+
+describe("text window toggling", () => {
+	it("opens and closes the text a places layer comes from", () => {
+		const scope = effectScope();
+		const toggle = scope.run(useDataListWindowToggle)!;
+		expect(toggle.isListOpen("places:text1")).toBe(false);
+		toggle.toggleList("places:text1");
+		expect(mocks.windows.addWindow).toHaveBeenCalledWith({
+			targetType: "Text",
+			title: "Places",
+			params: { textId: "text1" },
+		});
+		mocks.windows.registry.set("text", {
+			id: "text",
+			targetType: "Text",
+			params: { textId: "text1" },
+		} as OpenWindowItem);
+		expect(toggle.isListOpen("places:text1")).toBe(true);
+		toggle.toggleList("places:text1");
+		expect(mocks.windows.removeWindow).toHaveBeenCalledWith("text");
 		scope.stop();
 	});
 });

@@ -2,13 +2,20 @@ import { useQueries } from "@tanstack/vue-query";
 import type { Feature, Point } from "geojson";
 
 import type { GeoTargetTypeParameters, MarkerProperties } from "@/lib/api-client";
+import { useDataListMapStore } from "@/stores/use-data-list-map-store.ts";
+import { getGazetteerMarkers } from "@/utils/gazetteer-markers.ts";
 import { markerTypeFromEndpoint } from "@/utils/marker-type.ts";
 
+type GeoMarkerLayerParameters = Omit<Required<GeoTargetTypeParameters>, "endpoint"> & {
+	endpoint: GeoTargetTypeParameters["endpoint"] | "gazetteer";
+};
+
 export function useGeoMarkerLayers(
-	queries: MaybeRef<Array<Required<GeoTargetTypeParameters>>>,
+	queries: MaybeRef<Array<GeoMarkerLayerParameters>>,
 	options?: { enabled?: boolean },
 ) {
 	const api = useApiClient();
+	const dataListMapStore = useDataListMapStore();
 
 	return useQueries({
 		queries: computed(() => {
@@ -22,6 +29,11 @@ export function useGeoMarkerLayers(
 						let response;
 
 						switch (endpoint) {
+							case "gazetteer": {
+								return getGazetteerMarkers(await dataListMapStore.loadGazetteer(), {
+									placeId: queryString,
+								});
+							}
 							case "bibl_markers_tei":
 								response = await api.vicav.getMarkers(
 									{ query: queryString, scope: scope },

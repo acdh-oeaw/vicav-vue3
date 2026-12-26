@@ -2,11 +2,13 @@
 import { debounce } from "@acdh-oeaw/lib";
 
 import { useDataListMapWindowSync } from "@/composables/use-data-list-map-window-sync.ts";
+import { useTextPlacesWindowControl } from "@/composables/use-text-places-window-control.ts";
 
 const windowsStore = useWindowsStore();
 const { arrangeWindows } = windowsStore;
 const { registry } = storeToRefs(windowsStore);
 useDataListMapWindowSync();
+useTextPlacesWindowControl();
 
 const route = useRoute();
 
