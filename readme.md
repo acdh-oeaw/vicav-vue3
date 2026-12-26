@@ -6,8 +6,8 @@ frontend application for the VICAV project.
 
 prerequisites:
 
-- [Node.js v22](https://nodejs.org/en/download)
-- pnpm (`corepack enable`)
+- [Node.js 26.15.1 or later in the 26.x line](https://nodejs.org/en/download)
+- [pnpm 12](https://pnpm.io/installation)
 
 set required environment variables in `.env.local`:
 
