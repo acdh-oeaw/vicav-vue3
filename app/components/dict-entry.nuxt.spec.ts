@@ -19,6 +19,42 @@ afterEach(() => {
 });
 
 describe("dictionary entry corpus search", () => {
+	it("preserves mixed example text and opens only other entries", async () => {
+		const entry = {
+			id: "VDEA.0aamin_002",
+			lemma: "believe",
+			_links: { self: { href: "/example" } },
+			entry: {
+				entry: {
+					"@id": "VDEA.0aamin_002",
+					sense: {
+						example_cit: {
+							quote: {
+								"@lang": "ar-Latn",
+								"@space": "preserve",
+								$$: [
+									{ $: "in-nās dōl " },
+									{ exPart_seg: { "@corresp": "#VDEA.0aamin_002", $: "āminu" } },
+									{ $: " bi-" },
+									{ exPart_seg: { "@corresp": "#VDEA.hadaf_001", $: "ʔahdāf" } },
+									{ $: "." },
+								],
+							},
+						},
+					},
+				},
+			},
+		} as unknown as RestVLEEntry;
+		const wrapper = await mountSuspended(DictEntry, { props: { entry } });
+		const mark = wrapper.get("mark");
+		expect(mark.text()).toBe("āminu");
+		expect(mark.element.parentElement?.textContent).toBe("in-nās dōl āminu bi-ʔahdāf.");
+		const link = wrapper.findAll("button").find((button) => button.text() === "ʔahdāf");
+		expect(link).toBeDefined();
+		await link?.trigger("click");
+		expect(wrapper.emitted("lookup")).toEqual([["VDEA.hadaf_001", link?.element]]);
+	});
+
 	it("labels the verb form within the grammar brackets", async () => {
 		const entry = {
 			id: "example",

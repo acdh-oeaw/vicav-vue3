@@ -41,11 +41,16 @@ export interface RenderedForm {
 	metadata: Array<RenderedMetadataItem>;
 }
 
+interface ExampleFragment {
+	text: string;
+	entryId?: string;
+}
+
 export interface RenderedExample {
 	id?: string;
 	kind: "direct" | "related";
 	source?: string;
-	quote?: RenderedText;
+	quote?: RenderedText & { fragments: Array<ExampleFragment> };
 	locations: Array<RenderedLocation>;
 	translations: Array<RenderedText>;
 	editors: Array<RenderedEditor>;
@@ -118,6 +123,16 @@ interface TranslationLike {
 	quote?: TextNodeLike;
 }
 
+interface ExampleQuote extends TextNodeLike {
+	$$?: Array<{
+		$?: string;
+		exPart_seg?: {
+			$?: string;
+			"@corresp"?: string;
+		};
+	}>;
+}
+
 interface ExampleLike {
 	"@id"?: string;
 	"@source"?: string;
@@ -127,7 +142,7 @@ interface ExampleLike {
 	feature?: DictChange;
 	features?: Array<DictChange | DictKeys>;
 	geographic_usg?: EntryLocationLike;
-	quote?: TextNodeLike;
+	quote?: ExampleQuote;
 	translation_cit?: TranslationLike;
 	translation_cits?: Array<TranslationLike>;
 	listBibl?: Array<{
@@ -626,12 +641,16 @@ function collectForm(
 }
 
 function collectExample(example: ExampleLike, kind: "direct" | "related"): RenderedExample {
-	const quote = example.quote?.$
-		? {
-				lang: example.quote["@lang"],
-				text: example.quote.$,
-			}
-		: undefined;
+	const sourceQuote = example.quote;
+	const fragments: Array<ExampleFragment> = sourceQuote?.$$?.map((part) => {
+		const reference = part.exPart_seg?.["@corresp"];
+		return {
+			text: part.exPart_seg?.$ ?? part.$ ?? "",
+			entryId: reference?.match(/^#([\w.-]+)$/u)?.[1],
+		};
+	}) ?? [{ text: sourceQuote?.$ ?? "" }];
+	const text = fragments.map((part) => part.text).join("");
+	const quote = text ? { lang: sourceQuote?.["@lang"], text, fragments } : undefined;
 
 	return {
 		id: example["@id"],
