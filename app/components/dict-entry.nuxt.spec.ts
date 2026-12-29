@@ -1,17 +1,29 @@
 // @vitest-environment nuxt
 import { mockNuxtImport, mountSuspended } from "@nuxt/test-utils/runtime";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ref } from "vue";
 
 import type { RestVLEEntry } from "@/lib/api-client";
 
 import DictEntry from "./dict-entry.vue";
 
-const { openOrUpdateWindow } = vi.hoisted(() => ({
+const { openOrUpdateWindow, useProjectInfo } = vi.hoisted(() => ({
 	openOrUpdateWindow: vi.fn(),
+	useProjectInfo: vi.fn(),
 }));
 
 mockNuxtImport("useOpenOrUpdateWindow", () => {
 	return () => openOrUpdateWindow;
+});
+
+mockNuxtImport("useProjectInfo", () => useProjectInfo);
+
+const mockProjectTitle = (title: string | undefined) => {
+	useProjectInfo.mockReturnValue({ data: ref({ projectConfig: { title } }) });
+};
+
+beforeEach(() => {
+	mockProjectTitle("SHAWI");
 });
 
 afterEach(() => {
@@ -217,5 +229,24 @@ describe("dictionary entry corpus search", () => {
 			expect.any(String),
 			true,
 		);
+	});
+
+	it.each([
+		{ title: "SHAWI", isShown: true },
+		{ title: undefined, isShown: true },
+		{ title: "VICAV3.0 - Vienna Corpus of Arabic Varieties", isShown: false },
+	])("shows the corpus search for project title $title: $isShown", async ({ title, isShown }) => {
+		mockProjectTitle(title);
+		const entry = {
+			id: "example",
+			lemma: "example",
+			type: "entry",
+			_links: { self: { href: "/example" } },
+			entry: { entry: {} },
+		} as unknown as RestVLEEntry;
+		const wrapper = await mountSuspended(DictEntry, { props: { entry } });
+
+		expect(wrapper.find('button[aria-label="search lemma in corpus"]').exists()).toBe(isShown);
+		expect(wrapper.find('a[aria-label="entry as xml"]').exists()).toBe(true);
 	});
 });
