@@ -30,6 +30,14 @@ const props = withDefaults(
 	},
 );
 
+const emit = defineEmits<{
+	lookup: [entryId: string, trigger: HTMLElement];
+}>();
+
+function lookup(entryId: string, event: MouseEvent) {
+	if (event.currentTarget instanceof HTMLElement) emit("lookup", entryId, event.currentTarget);
+}
+
 const e = computed(() => normalizeEntry(props.entry));
 const env = useRuntimeConfig();
 const openOrUpdateWindow = useOpenOrUpdateWindow();
@@ -451,10 +459,25 @@ const languageClass = (language: string | undefined) => {
 										<div class="grid grid-cols-[minmax(0,1fr)_auto] items-start gap-1">
 											<div
 												v-if="example.quote"
-												class="min-w-0 font-bold wrap-break-word italic"
+												class="min-w-0 font-bold wrap-break-word whitespace-pre-wrap italic"
 												:title="languageTooltip(example.quote.lang)"
 											>
-												{{ example.quote.text }}
+												<template v-for="(part, index) in example.quote.fragments" :key="index">
+													<mark
+														v-if="part.entryId && part.entryId === (e.xmlId ?? e.sid ?? e.id)"
+														class="bg-yellow-200 text-black"
+														>{{ part.text }}</mark
+													>
+													<button
+														v-else-if="part.entryId"
+														class="cursor-pointer underline"
+														type="button"
+														@click="lookup(part.entryId, $event)"
+													>
+														{{ part.text }}
+													</button>
+													<template v-else>{{ part.text }}</template>
+												</template>
 											</div>
 											<div class="flex max-w-72 flex-wrap justify-end gap-0.5 justify-self-end">
 												<DictSourceAction

@@ -24,6 +24,78 @@ mockNuxtImport("useDictStore", () => () => ({
 mockNuxtImport("useDictsEntries", () => useDictsEntriesMock);
 
 describe("dictionary window query replacement", () => {
+	it("follows linked entries in the current window and restores the source results", async () => {
+		getDictByIdMock.mockResolvedValueOnce({
+			id: "test-dict",
+			queryTemplates: new Map(),
+			specialCharacters: [],
+		});
+		const results = (id: string, target?: string) => ({
+			page: "1",
+			page_size: "25",
+			_embedded: {
+				entries: [
+					{
+						id,
+						lemma: id,
+						_links: { self: { href: "/entry" } },
+						entry: {
+							entry: {
+								"@id": id,
+								sense: {
+									example_cit: {
+										quote: target
+											? { $$: [{ exPart_seg: { "@corresp": `#${target}`, $: target } }] }
+											: { $: id },
+									},
+								},
+							},
+						},
+					},
+				],
+			},
+		});
+		for (const [id, target] of [["source", "first"], ["first", "second"], ["second"]]) {
+			useDictsEntriesMock.mockReturnValueOnce({
+				data: ref(results(String(id), target)),
+				error: ref(null),
+				isPending: ref(false),
+				isPlaceholderData: ref(false),
+			} as unknown as ReturnType<typeof useDictsEntriesMock>);
+		}
+		const params = reactive({
+			textId: "test-dict",
+			queryString: "",
+			isTextInputManual: true,
+			isQueryVisible: false,
+			queryParams: { q: "lemma=source" },
+		});
+		const wrapper = await mountSuspended(DictQueryWindowContent, { props: { params } });
+		const button = (label: string) => {
+			const match = wrapper
+				.findAll("button")
+				.find((item) => item.text() === label && item.isVisible());
+			if (!match) throw new Error(`Missing button: ${label}`);
+			return match;
+		};
+		await button("first").trigger("click");
+		expect(useDictsEntriesMock.mock.calls.at(-1)?.[0]).toMatchObject({
+			dictId: "test-dict",
+			queryParams: { q: "sid=first" },
+		});
+		await button("second").trigger("click");
+		expect(useDictsEntriesMock.mock.calls.at(-1)?.[0]).toMatchObject({
+			dictId: "test-dict",
+			queryParams: { q: "sid=second" },
+		});
+		await button("Back").trigger("click");
+		expect(button("second").isVisible()).toBe(true);
+		await button("Back").trigger("click");
+		expect(button("first").isVisible()).toBe(true);
+		expect(params.queryParams.q).toBe("lemma=source");
+		wrapper.unmount();
+	});
+
 	it("shows an empty result message for the API's no-results response", async () => {
 		getDictByIdMock.mockResolvedValueOnce({
 			id: "test-dict",

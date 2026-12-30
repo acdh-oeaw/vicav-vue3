@@ -14,6 +14,29 @@ const dictStore = useDictStore();
 await dictStore.initialize();
 const myDict = await dictStore.getDictById(params.value.textId);
 
+const lookupHistory = shallowRef<Array<{ entryId: string; trigger: HTMLElement }>>([]);
+const activeLookup = computed(() => lookupHistory.value.at(-1));
+const backButton = ref<HTMLButtonElement | null>(null);
+let sourceScrollTop = 0;
+
+async function openLookup(entryId: string, trigger: HTMLElement) {
+	if (!activeLookup.value) sourceScrollTop = scrollContainer.value?.scrollTop ?? 0;
+	lookupHistory.value = [...lookupHistory.value, { entryId, trigger }];
+	await nextTick();
+	backButton.value?.focus();
+}
+
+async function goBack() {
+	const previous = activeLookup.value;
+	lookupHistory.value = lookupHistory.value.slice(0, -1);
+	await nextTick();
+	if (!activeLookup.value && scrollContainer.value) {
+		scrollContainer.value.scrollTop = sourceScrollTop;
+	}
+	if (previous?.trigger.isConnected) previous.trigger.focus({ preventScroll: true });
+	else backButton.value?.focus();
+}
+
 const debug = ref<boolean>(false);
 const scrollContainer = ref<HTMLElement | null>(null);
 
@@ -206,6 +229,7 @@ const api = useApiClient(); */
 <template>
 	<div
 		v-if="!!myDict"
+		v-show="!activeLookup"
 		ref="scrollContainer"
 		class="relative isolate size-full overflow-auto"
 		:class="{ 'opacity-50 grayscale': isLoading }"
@@ -462,6 +486,7 @@ const api = useApiClient(); */
 					:debug="debug"
 					:dict-id="myDict.id"
 					:entry="entry"
+					@lookup="openLookup"
 				/>
 			</div>
 		</div>
@@ -536,6 +561,17 @@ const api = useApiClient(); */
 	<div v-else class="relative isolate prose size-full max-w-6xl overflow-auto px-8 pt-8 pb-4">
 		Error: Dictionary "{{ params.textId }}" could not be loaded.
 	</div>
+	<section v-if="activeLookup && myDict" class="size-full overflow-auto p-4">
+		<button ref="backButton" class="mb-4 underline" type="button" @click="goBack">Back</button>
+		<DictLinkedEntry
+			v-for="(lookup, index) in lookupHistory"
+			v-show="index === lookupHistory.length - 1"
+			:key="index"
+			:dict-id="String(myDict.id)"
+			:entry-id="lookup.entryId"
+			@lookup="openLookup"
+		/>
+	</section>
 </template>
 
 <style>
