@@ -435,11 +435,8 @@ function collectGrammar(grammar: GrammarLike | string | undefined): Array<Render
 		["Syn root", grammar.synRoot_gram?.$],
 		["Dia root", grammar.diaRoot_gram?.$],
 		["Root", grammar.root_gram?.$],
-		...asArray(grammar.root_grams).map((root, index): [string, string | undefined] => [
-			`Root ${String(index + 1)}`,
-			root.$,
-		]),
-		["Roots", grammar.roots_gram?.$],
+		...asArray(grammar.root_grams).map((root): [string, string | undefined] => ["Root", root.$]),
+		["Root", grammar.roots_gram?.$],
 		["Aspect", grammar.aspect_gram?.$],
 		["Number", grammar.number_gram?.$],
 		["Person", grammar.person_gram?.$],

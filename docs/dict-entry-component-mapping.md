@@ -114,10 +114,10 @@ area from entry `selfHref`; JSON adds `format=json`.
 | ---------------------------------------------------------- | -------------------------------------- | ------------------------------------------------------- |
 | `pos_gram`                                                 | `Part of speech`                       | Header grammar summary.                                 |
 | `derivedVerbClass_gram`                                    | `Class`                                | Header grammar summary.                                 |
-| `synRoot_gram`, `diaRoot_gram`                             | `Syn root`, `Dia root`                 | Header grammar summary as `value (synRoot/diaRoot)`.    |
+| `synRoot_gram`, `diaRoot_gram`                             | `Syn root`, `Dia root`                 | Header grammar summary as `√value`, `Diachron: √value`. |
 | `aspect_gram`, `number_gram`, `person_gram`, `gender_gram` | `Aspect`, `Number`, `Person`, `Gender` | Inflected form flection text.                           |
 | `arguments_gram`, `arguments_grams[]`                      | `Argument`, `Argument N`               | Sense grammar line before sense translations.           |
-| `root_gram`, `root_grams[]`, `roots_gram`                  | `Root`, `Root N`, `Roots`              | Normalized; rendered only if used by active summaries.  |
+| `root_gram`, `root_grams[]`, `roots_gram`                  | `Root`                                 | Header grammar summary as `√value`, in source order.    |
 | `mood_gram`, `voice_gram`, `degree_gram`                   | `Mood`, `Voice`, `Degree`              | Normalized; rendered where active grammar text is used. |
 | `inflectionType_gram`, `msd_gram`                          | `Inflection`, `MSD`                    | Normalized; rendered where active grammar text is used. |
 | `constraint_gram`, `morphPattern_gram`, `collocate_gram`   | `Constraint`, `Pattern`, `Collocate`   | Normalized; rendered where active grammar text is used. |

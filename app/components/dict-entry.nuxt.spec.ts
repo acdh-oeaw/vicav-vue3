@@ -106,6 +106,44 @@ describe("dictionary entry corpus search", () => {
 		expect(wrapper.text()).toContain("√bgr, √bqr");
 	});
 
+	it.each([
+		{
+			name: "a single root",
+			grammar: { root_gram: { $: "ktb" } },
+			expected: "noun, √ktb",
+		},
+		{
+			name: "paired roots in source order",
+			grammar: { root_grams: [{ $: "šhd" }, { $: "شهد" }] },
+			expected: "noun, √šhd, √شهد",
+		},
+		{
+			name: "the deprecated roots element",
+			grammar: { roots_gram: { $: "ktb" } },
+			expected: "noun, √ktb",
+		},
+		{
+			name: "synchronic and diachronic roots",
+			grammar: { synRoot_gram: { $: "ʔdn" }, diaRoot_gram: { $: "ʔḏn" } },
+			expected: "noun, √ʔdn, Diachron: √ʔḏn",
+		},
+		{
+			name: "no root for a placeholder",
+			grammar: { root_gram: { $: "-" } },
+			expected: "noun",
+		},
+	])("shows $name in the header grammar", async ({ grammar, expected }) => {
+		const entry = {
+			id: "example",
+			lemma: "example",
+			type: "entry",
+			_links: { self: { href: "/example" } },
+			entry: { entry: { gramGrp: { pos_gram: { $: "noun" }, ...grammar } } },
+		} as unknown as RestVLEEntry;
+		const wrapper = await mountSuspended(DictEntry, { props: { entry } });
+		expect(wrapper.get("header .text-lg:not(.flex)").text()).toBe(expected);
+	});
+
 	it("renders each bibliography reference in form, translation and example source lists", async () => {
 		const entry = {
 			id: "example",
