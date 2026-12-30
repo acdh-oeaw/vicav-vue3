@@ -10,7 +10,6 @@ import {
 	BiblStructType,
 	type GeoPlace,
 	type Person,
-	Responsibility,
 	type RespStmt,
 	type Taxonomy,
 	type TEI,
@@ -31,21 +30,10 @@ export const TeiCorpusSchema = z.fromJSONSchema(
 ) as z.ZodType<TeiCorpus>;
 export const GeoPlaceSchema = z.fromJSONSchema(useOpenapiSchema("GeoPlace")) as z.ZodType<GeoPlace>;
 
-const supportedResponsibilities = [
-	Responsibility.Author,
-	Responsibility.Recording,
-	Responsibility.Principal2,
-	Responsibility.Transcription1,
-	Responsibility.TransferToELAN,
-] as const satisfies Array<Responsibility>;
-
 interface ObjectWithID {
 	"@id": string;
 }
 
-type ResponsibilityPeople = Partial<
-	Record<Responsibility, Array<{ given: string; family: string }>>
->;
 type PublicationMetadata = simpleTEIMetadata["publication"];
 type PlaceMetadata = simpleTEIMetadata["place"];
 interface GeoPlaceSource {
@@ -210,9 +198,11 @@ function buildMetadataIndexes(corpusMetadata: TeiHeader | undefined): MetadataIn
 	for (const { persName } of corpusMetadata?.fileDesc.titleStmt.respStmts ?? []) {
 		if (!persName) continue;
 		const reference = isAuthorRef(persName)
-			? persName["@ref"]
+			? persName["@ref"].startsWith("#")
+				? persName["@ref"]
+				: undefined
 			: persName["@id"]
-				? `corpus:${persName["@id"]}`
+				? `#${persName["@id"]}`
 				: undefined;
 		if (reference && !responsibilitiesByReference.has(reference)) {
 			responsibilitiesByReference.set(reference, persName);
@@ -333,11 +323,11 @@ function resolveAuthorDisplayName(author: Author | AuthorRef | undefined): strin
 function resolveRecordingResponsibilityName(item: TEI, indexes: MetadataIndexes): string {
 	const recording = item.teiHeader?.fileDesc.sourceDesc.recordingStmt?.recording;
 	const persName = recording?.respStmt?.persName;
-	if (isAuthorRef(persName)) {
-		const author = indexes.responsibilitiesByReference.get(persName["@ref"]) ?? persName;
-		return resolveAuthorDisplayName(author) ?? persName["@ref"].replace("corpus:", "");
-	}
-	return resolveAuthorDisplayName(persName) ?? "";
+	const { given, family } = resolveResponsiblePeople(recording?.respStmt, indexes);
+	return (
+		[given, family].filter(Boolean).join(" ") ||
+		(isAuthorRef(persName) ? persName["@ref"].replace(/^corpus:/, "") : "")
+	);
 }
 
 function resolvePlaceSettlement(item: TEI): string | undefined {
@@ -473,41 +463,40 @@ function extractPersonList(corpusMetadata: TeiHeader | undefined): Array<Person>
 }
 
 function resolveResponsiblePeople(
-	itemRespStmt: RespStmt,
+	itemRespStmt: RespStmt | undefined,
 	indexes: MetadataIndexes,
 ): { given: string; family: string } {
-	const persName = itemRespStmt.persName;
-	const author = isAuthorRef(persName)
-		? (indexes.responsibilitiesByReference.get(persName["@ref"]) ?? persName)
-		: persName;
+	const persName = itemRespStmt?.persName;
+	const reference = isAuthorRef(persName) ? persName["@ref"] : "";
+	const contributor = reference.startsWith("corpus:")
+		? indexes.responsibilitiesByReference.get(reference.replace(/^corpus:/, "#"))
+		: undefined;
+	const author = contributor ?? persName;
 	if (author?.forename && author.surname) {
 		return { given: author.forename.$, family: author.surname.$ };
 	}
-	return { given: resolveAuthorDisplayName(author) ?? "", family: "" };
+	if (persName?.forename && persName.surname) {
+		return { given: persName.forename.$, family: persName.surname.$ };
+	}
+	const inlineName =
+		persName && "$" in persName && typeof persName.$ === "string" ? persName.$.trim() : "";
+	return {
+		given: resolveAuthorDisplayName(author) ?? resolveAuthorDisplayName(persName) ?? inlineName,
+		family: "",
+	};
 }
 
-function buildResponsibilityData(item: TEI, indexes: MetadataIndexes): ResponsibilityPeople {
-	const respStmts = item.teiHeader?.fileDesc.titleStmt.respStmts;
+function buildResponsibilityData(item: TEI, indexes: MetadataIndexes) {
+	const peopleByRole = new Map<string, Array<ReturnType<typeof resolveResponsiblePeople>>>();
+	for (const statement of item.teiHeader?.fileDesc.titleStmt.respStmts ?? []) {
+		const role = statement.resp.$?.trim();
+		if (!role) continue;
 
-	if (!respStmts) return {};
-
-	return supportedResponsibilities.reduce<ResponsibilityPeople>(
-		(responsibilityData, responsibility) => {
-			const matchingRespStmts = respStmts.filter((respStmt) => respStmt.resp.$ === responsibility);
-
-			if (matchingRespStmts.length === 0) {
-				return responsibilityData;
-			}
-
-			return {
-				...responsibilityData,
-				[responsibility]: matchingRespStmts.map((respStmt) =>
-					resolveResponsiblePeople(respStmt, indexes),
-				),
-			};
-		},
-		{},
-	);
+		const people = peopleByRole.get(role) ?? [];
+		people.push(resolveResponsiblePeople(statement, indexes));
+		peopleByRole.set(role, people);
+	}
+	return peopleByRole;
 }
 
 function createEmptyPublication(): PublicationMetadata {
@@ -761,11 +750,12 @@ function extractMetadata(
 		dataType: resolvedDataType,
 		label,
 		title,
-		author: responsibilityData.author ?? [],
-		recording: responsibilityData.recording ?? [],
-		principal: responsibilityData.principal ?? [],
-		transcription: responsibilityData.transcription ?? [],
-		"transfer to ELAN": responsibilityData["transfer to ELAN"] ?? [],
+		responsibilities: Array.from(responsibilityData, ([role, people]) => ({ role, people })),
+		author: responsibilityData.get("author") ?? [],
+		recording: responsibilityData.get("recording") ?? [],
+		principal: responsibilityData.get("principal") ?? [],
+		transcription: responsibilityData.get("transcription") ?? [],
+		"transfer to ELAN": responsibilityData.get("transfer to ELAN") ?? [],
 		place: resolvePlaceMetadata(item, placeSettlement, geoPlaceIndex),
 		person: persons,
 		resp:
