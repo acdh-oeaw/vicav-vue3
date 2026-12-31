@@ -41,6 +41,7 @@ function lookup(entryId: string, event: MouseEvent) {
 const e = computed(() => normalizeEntry(props.entry));
 const env = useRuntimeConfig();
 const openOrUpdateWindow = useOpenOrUpdateWindow();
+const { data: projectInfo } = useProjectInfo();
 
 const compactBadgeClass =
 	"inline-flex min-h-6 items-center gap-1 rounded-full border border-primary/20 bg-[color-mix(in_srgb,hsl(var(--color-primary))_10%,white)] px-1.5 text-sm leading-none text-gray-900 shadow-xs";
@@ -111,6 +112,11 @@ const getEntryLink = (entry: RenderedDictEntry, responseFormat?: "json") => {
 
 const entryXmlLink = computed(() => getEntryLink(e.value));
 const entryJsonLink = computed(() => getEntryLink(e.value, "json"));
+// Interim rule until dictionaries reference their corpus:
+// https://github.com/acdh-oeaw/generic-dict-schema/issues/18
+const hasCorpusSearch = computed(() => {
+	return !projectInfo.value?.projectConfig?.title?.includes("VICAV");
+});
 const corpusDictIDQuery = computed(() => {
 	return `[dict="dict:${escapeCorpusQueryValue(e.value.id)}"] | <seg lemmaRef="dict:${escapeCorpusQueryValue(e.value.id)}"/> containing []`;
 });
@@ -308,7 +314,7 @@ const languageClass = (language: string | undefined) => {
 									</TooltipContent>
 								</Tooltip>
 							</TooltipProvider>
-							<TooltipProvider :delay-duration="0">
+							<TooltipProvider v-if="hasCorpusSearch" :delay-duration="0">
 								<Tooltip>
 									<TooltipTrigger as-child>
 										<button
