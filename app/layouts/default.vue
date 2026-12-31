@@ -22,6 +22,10 @@ const siteTitle = computed(() => {
 	return data.value?.projectConfig?.title ?? "VICAV3.0 - Vienna Corpus of Arabic Varieties";
 });
 
+const previewImage = computed(() => {
+	return data.value?.projectConfig?.logo?.img ?? "/opengraph-image.png";
+});
+
 function convertColor(hex: string): [string, string] {
 	const color = convert(parse(hex), "hsl");
 	const contrast = getLuminance(color) > 0.5 ? "0deg 0% 0%" : "0deg 0% 100%";
@@ -74,7 +78,7 @@ useHead({
 			{ property: "og:title", content: route.meta.title },
 			{ property: "og:site_name", content: data.value?.projectConfig?.title },
 			{ property: "og:description", content: route.meta.description },
-			{ property: "og:image", content: "/opengraph-image.png" },
+			{ property: "og:image", content: previewImage.value },
 			{ property: "og:locale", content: defaultLocale },
 		];
 	}),

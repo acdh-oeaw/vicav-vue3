@@ -6,6 +6,15 @@ test.describe("home page", () => {
 		await expect(page).toHaveTitle("Home | SHAWI");
 	});
 
+	// https://github.com/acdh-oeaw/vicav-vue3/issues/135
+	test("should fall back to the default preview image without a logo image", async ({ page }) => {
+		await page.goto("/");
+		await expect(page.locator('meta[property="og:image"]')).toHaveAttribute(
+			"content",
+			"/opengraph-image.png",
+		);
+	});
+
 	// We have not decided what initial windows should be visible
 	// eslint-disable-next-line playwright/no-skipped-test
 	test.skip("should show initial windows", async ({ page }) => {

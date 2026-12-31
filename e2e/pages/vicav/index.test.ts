@@ -6,6 +6,15 @@ test.describe("home page", () => {
 		await expect(page).toHaveTitle("Home | VICAV3.0 - Vienna Corpus of Arabic Varieties");
 	});
 
+	// https://github.com/acdh-oeaw/vicav-vue3/issues/135
+	test("should use the instance logo as preview image", async ({ page }) => {
+		await page.goto("/");
+		await expect(page.locator('meta[property="og:image"]')).toHaveAttribute(
+			"content",
+			/\/vicav\/images\/vicav_logo\.svg$/,
+		);
+	});
+
 	test("should show initial windows", async ({ page }) => {
 		await page.goto("/");
 		await expect(
